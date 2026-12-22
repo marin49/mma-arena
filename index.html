@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>MMA Arena 2D — Alpha</title>
+<style>
+:root{--safe-top:env(safe-area-inset-top,0px);--safe-right:env(safe-area-inset-right,0px);--safe-bottom:env(safe-area-inset-bottom,0px);--safe-left:env(safe-area-inset-left,0px)}
+*{box-sizing:border-box}html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#101318;color:#f4f5f7;font-family:system-ui,-apple-system,sans-serif;touch-action:none}
+#game{display:block;width:100vw;height:100dvh}
+#rotateNotice{display:none;position:fixed;inset:0;z-index:10;background:#101318;color:#fff;align-items:center;justify-content:center;text-align:center;padding:28px}
+#rotateNotice .inner{max-width:320px}
+#rotateNotice .symbol{font-size:54px;margin-bottom:12px}
+#rotateNotice p{color:#c5ccd5;line-height:1.5;font-size:14px}
+@media (orientation:portrait){#rotateNotice{display:flex}#hud,#controls,#hint,#message{display:none!important}}
+#hud{position:fixed;top:calc(8px + var(--safe-top));left:calc(8px + var(--safe-left));right:calc(8px + var(--safe-right));display:flex;gap:10px;align-items:flex-start;pointer-events:none}
+.panel{background:#151a22eF;border:1px solid #3a424e;border-radius:10px;padding:8px 10px;min-width:0;flex:1}
+.name{font-size:12px;font-weight:800;margin-bottom:5px}.bar{height:9px;background:#343b46;border-radius:8px;overflow:hidden;margin:4px 0}.fill{height:100%;width:100%;transition:width .08s}.hp{background:#e05252}.stam{background:#e5b64e}
+#clock{flex:0 0 auto;text-align:center;min-width:72px;font-weight:900;font-size:18px}
+#message{position:fixed;top:84px;left:50%;transform:translateX(-50%);background:#111a;padding:7px 13px;border-radius:8px;font-weight:800;font-size:13px;white-space:nowrap;pointer-events:none}
+#controls{position:fixed;bottom:calc(10px + var(--safe-bottom));left:calc(10px + var(--safe-left));right:calc(10px + var(--safe-right));display:flex;justify-content:space-between;align-items:end;gap:12px}
+.pad{display:grid;grid-template-columns:repeat(3,48px);grid-template-rows:repeat(3,44px);gap:4px}
+button{border:1px solid #626c7a;background:#202833eF;color:white;border-radius:11px;font-weight:800;font-size:12px;min-width:48px;min-height:43px;touch-action:none;user-select:none}
+button:active,button.down{background:#53657c}
+.actions{display:grid;grid-template-columns:repeat(2, minmax(58px,72px));gap:6px}
+.actions button{height:48px}
+#restart{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);display:none;padding:14px 24px;font-size:16px;z-index:3}
+#hint{position:fixed;bottom:calc(112px + var(--safe-bottom));left:50%;transform:translateX(-50%);font-size:11px;color:#c4cad2;text-shadow:0 1px 3px #000;white-space:nowrap;pointer-events:none}
+@media (orientation:landscape) and (max-height:500px){
+ #hud{top:calc(5px + var(--safe-top));}
+ .panel{padding:5px 8px}
+ .name{font-size:10px;margin-bottom:2px}
+ .bar{height:7px;margin:3px 0}
+ #message{top:61px;font-size:11px}
+ #controls{bottom:calc(6px + var(--safe-bottom))}
+ .pad{grid-template-columns:repeat(3,42px);grid-template-rows:repeat(3,35px);gap:3px}
+ button{min-width:42px;min-height:35px;font-size:10px;border-radius:8px}
+ .actions{grid-template-columns:repeat(2,62px);gap:4px}
+ .actions button{height:38px}
+ #hint{bottom:calc(91px + var(--safe-bottom));font-size:9px}
+}
+@media (min-width:800px){.pad{grid-template-columns:repeat(3,58px);grid-template-rows:repeat(3,50px)}button{font-size:13px}.actions{grid-template-columns:repeat(2,84px)}}
+</style>
+</head>
+<body>
+<canvas id="game"></canvas>
+<div id="rotateNotice"><div class="inner"><div class="symbol">↻</div><h2>화면을 가로로 돌려주세요</h2><p>MMA Arena는 아이폰 가로 화면에 맞춰 제작되었습니다. 세로 방향 잠금을 해제하고 기기를 회전해 주세요.</p></div></div>
+<div id="hud">
+ <div class="panel"><div class="name">PLAYER · STRIKER</div><div>HP</div><div class="bar"><div id="php" class="fill hp"></div></div><div>STAMINA</div><div class="bar"><div id="pst" class="fill stam"></div></div></div>
+ <div class="panel" id="clock">R1<br>3:00</div>
+ <div class="panel"><div class="name" style="text-align:right">CPU · WRESTLER</div><div style="text-align:right">HP</div><div class="bar"><div id="ehp" class="fill hp"></div></div><div style="text-align:right">STAMINA</div><div class="bar"><div id="est" class="fill stam"></div></div></div>
+</div>
+<div id="message">상대와 거리를 조절하고 타이밍을 잡으세요</div>
+<div id="hint">PC: WASD 이동 · J 펀치 · K 킥 · L 테이크다운 · Space 방어</div>
+<div id="controls">
+ <div class="pad">
+  <span></span><button data-key="up">▲</button><span></span>
+  <button data-key="left">◀</button><button data-key="down">▼</button><button data-key="right">▶</button>
+  <span></span><button data-key="guard">가드</button><span></span>
+ </div>
+ <div class="actions">
+  <button data-act="jab">잽</button><button data-act="kick">킥</button>
+  <button data-act="td">테이크다운</button><button data-act="recover">호흡</button>
+ </div>
+</div>
+<button id="restart">다시 경기하기</button>
+<script>
+(() => {
+const canvas=document.getElementById('game'),ctx=canvas.getContext('2d');
+const $=id=>document.getElementById(id);
+let W=0,H=0,dpr=1;
+function resize(){dpr=Math.min(devicePixelRatio||1,2);W=document.documentElement.clientWidth;H=document.documentElement.clientHeight;canvas.width=W*dpr;canvas.height=H*dpr;canvas.style.width=W+'px';canvas.style.height=H+'px';ctx.setTransform(dpr,0,0,dpr,0,0)}
+document.addEventListener('contextmenu',e=>e.preventDefault());
+document.addEventListener('gesturestart',e=>e.preventDefault());
+addEventListener('resize',resize);
+addEventListener('orientationchange',()=>setTimeout(resize,250));
+if(window.visualViewport){visualViewport.addEventListener('resize',resize)}
+document.addEventListener('visibilitychange',()=>{last=performance.now()});
+resize();
+const keys={up:false,down:false,left:false,right:false,guard:false};
+const player={x:0,y:0,hp:100,st:100,face:0,atk:0,cd:0,flash:0,groggy:0};
+const enemy={x:0,y:0,hp:100,st:100,face:Math.PI,atk:0,cd:0,flash:0,groggy:0};
+let phase='STANDUP',round=1,time=180,ended=false,acc=0,last=performance.now(),msgTimer=0,shake=0,hitstop=0,scoreP=0,scoreE=0;
+function reset(){Object.assign(player,{x:W*.38,y:H*.48,hp:100,st:100,face:0,atk:0,cd:0,flash:0,groggy:0});Object.assign(enemy,{x:W*.62,y:H*.48,hp:100,st:100,face:Math.PI,atk:0,cd:0,flash:0,groggy:0});phase='STANDUP';round=1;time=180;ended=false;scoreP=scoreE=0;$('restart').style.display='none';say('파이트!')}
+function say(t){$('message').textContent=t;msgTimer=1.5}
+function dist(a,b){return Math.hypot(a.x-b.x,a.y-b.y)}
+function clamp(v,a,b){return Math.max(a,Math.min(b,v))}
+function attack(who,type){
+ if(ended||who.cd>0||who.st< (type==='td'?22:type==='kick'?15:8))return;
+ const target=who===player?enemy:player,d=dist(who,target);
+ who.st-=type==='td'?22:type==='kick'?15:8;who.cd=type==='td'?.85:type==='kick'?.55:.28;who.atk=.22;
+ const range=type==='td'?85:type==='kick'?92:72;
+ if(d<range){
+  if(type==='td'){
+   if(target.st<who.st+12 && Math.random()<.72){phase='GROUND_TOP';say(who===player?'테이크다운 성공! 탑 포지션':'상대가 테이크다운 성공');who.st=Math.max(0,who.st-7);target.st=Math.max(0,target.st-18);target.hp-=4;}
+   else {say('테이크다운 방어!');target.st=Math.max(0,target.st-9)}
+  } else if(target===player&&keys.guard){say('가드로 공격 방어');target.st=Math.max(0,target.st-5)}
+  else {let damage=(type==='kick'?12:6)*(who.st<20?.7:1);target.hp=Math.max(0,target.hp-damage);target.flash=.14;target.groggy+=type==='kick'?15:7;who===player?scoreP+=damage:scoreE+=damage;shake=type==='kick'?7:3;hitstop=.05;say(type==='kick'?'킥 적중!':'펀치 적중!');}
+ }
+}
+function update(dt){
+ if(ended)return;
+ time-=dt;if(time<=0){time=0;round++;if(round<=3){time=180;player.hp=Math.min(100,player.hp+8);enemy.hp=Math.min(100,enemy.hp+8);player.st=Math.min(100,player.st+25);enemy.st=Math.min(100,enemy.st+25);say('라운드 '+round+' 시작');}else finish(player.hp>enemy.hp?'PLAYER 판정승':player.hp<enemy.hp?'CPU 판정승':'무승부')}
+ for(const f of [player,enemy]){f.cd=Math.max(0,f.cd-dt);f.atk=Math.max(0,f.atk-dt);f.flash=Math.max(0,f.flash-dt);f.groggy=Math.max(0,f.groggy-dt*10);f.st=Math.min(100,f.st+dt*5)}
+ const dx=enemy.x-player.x,dy=enemy.y-player.y,d=Math.hypot(dx,dy)||1;
+ player.face=Math.atan2(dy,dx);enemy.face=Math.atan2(-dy,-dx);
+ if(keys.up)player.y-=150*dt;if(keys.down)player.y+=150*dt;if(keys.left)player.x-=150*dt;if(keys.right)player.x+=150*dt;
+ player.x=clamp(player.x, W*.12,W*.88);player.y=clamp(player.y,H*.25,H*.78);
+ // CPU: close distance, feint and attack
+ const targetDist=phase==='GROUND_TOP'?45:94;
+ if(d>targetDist){enemy.x+=dx/d*75*dt;enemy.y+=dy/d*75*dt}
+ else if(enemy.cd<=0&&enemy.st>18){if(phase==='STANDUP'&&Math.random()<.012)attack(enemy,'td');else if(Math.random()<.025)attack(enemy,Math.random()<.35?'kick':'jab')}
+ if(phase==='GROUND_TOP'&&d<120&&player.cd<=0&&Math.random()<.012){attack(player,'jab')}
+ if(phase==='GROUND_TOP'&&enemy.cd<=0&&Math.random()<.02)attack(enemy,'jab');
+ enemy.x=clamp(enemy.x,W*.12,W*.88);enemy.y=clamp(enemy.y,H*.25,H*.78);
+ if(player.hp<=0)finish('CPU 승리 · KO');if(enemy.hp<=0)finish('PLAYER 승리 · KO');
+ if(msgTimer>0)msgTimer-=dt;
+ $('php').style.width=player.hp+'%';$('ehp').style.width=enemy.hp+'%';$('pst').style.width=player.st+'%';$('est').style.width=enemy.st+'%';
+ $('clock').innerHTML='R'+Math.min(round,3)+'<br>'+Math.floor(time/60)+':'+String(Math.floor(time%60)).padStart(2,'0');
+}
+function finish(t){if(ended)return;ended=true;say(t);$('restart').style.display='block'}
+function drawFighter(f,color,accent,label){
+ ctx.save();ctx.translate(f.x,f.y);
+ // overhead shadow and simple body silhouette
+ ctx.fillStyle='#0008';ctx.beginPath();ctx.ellipse(0,12,25,16,0,0,Math.PI*2);ctx.fill();
+ ctx.rotate(f.face);
+ ctx.fillStyle=f.flash>0?'#fff':color;
+ ctx.beginPath();ctx.ellipse(0,0,23,15,0,0,Math.PI*2);ctx.fill();
+ ctx.fillStyle=accent;ctx.beginPath();ctx.arc(12,-1,8,0,Math.PI*2);ctx.fill();
+ ctx.strokeStyle=f.flash>0?'#fff':'#d8dce2';ctx.lineWidth=5;ctx.lineCap='round';
+ ctx.beginPath();ctx.moveTo(-5,-7);ctx.lineTo(-17,-17);ctx.moveTo(-5,7);ctx.lineTo(-17,17);ctx.stroke();
+ ctx.strokeStyle=accent;ctx.lineWidth=6;ctx.beginPath();ctx.moveTo(5,-8);ctx.lineTo(16,-15);ctx.moveTo(5,8);ctx.lineTo(16,15);ctx.stroke();
+ if(f.atk>0){ctx.strokeStyle='#fff9';ctx.lineWidth=3;ctx.beginPath();ctx.arc(0,0,35,-.65,.65);ctx.stroke()}
+ ctx.restore();
+ ctx.fillStyle='#fff';ctx.font='bold 11px system-ui';ctx.textAlign='center';ctx.fillText(label,f.x,f.y-29);
+}
+function render(){
+ ctx.clearRect(0,0,W,H);ctx.fillStyle='#151a20';ctx.fillRect(0,0,W,H);
+ // top-down octagon
+ const cx=W/2,cy=H*.52,r=Math.min(W*.39,H*.34);
+ ctx.save();ctx.translate(cx,cy);ctx.beginPath();
+ for(let i=0;i<8;i++){let a=Math.PI/8+i*Math.PI/4,x=Math.cos(a)*r,y=Math.sin(a)*r*.78;i?ctx.lineTo(x,y):ctx.moveTo(x,y)}ctx.closePath();
+ ctx.fillStyle='#303943';ctx.fill();ctx.strokeStyle='#89939e';ctx.lineWidth=5;ctx.stroke();
+ ctx.strokeStyle='#65717d';ctx.lineWidth=1;ctx.beginPath();ctx.ellipse(0,0,r*.57,r*.44,0,0,Math.PI*2);ctx.stroke();
+ ctx.strokeStyle='#59636e';ctx.setLineDash([7,7]);ctx.beginPath();ctx.moveTo(-r*.65,0);ctx.lineTo(r*.65,0);ctx.stroke();ctx.setLineDash([]);
+ ctx.restore();
+ // faint canvas grid
+ ctx.strokeStyle='#ffffff08';for(let x=0;x<W;x+=35){ctx.beginPath();ctx.moveTo(x,0);ctx.lineTo(x,H);ctx.stroke()}for(let y=0;y<H;y+=35){ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke()}
+ drawFighter(player,'#d9e1e8','#4da3e6','YOU');drawFighter(enemy,'#d9e1e8','#e35c56','CPU');
+ if(phase==='GROUND_TOP'){ctx.fillStyle='#f5d06c';ctx.font='bold 13px system-ui';ctx.textAlign='center';ctx.fillText('GROUND CONTROL',W/2,H*.19)}
+ if(shake>0){shake=Math.max(0,shake-1);canvas.style.transform=`translate(${(Math.random()-.5)*shake}px,${(Math.random()-.5)*shake}px)`}else canvas.style.transform='';
+ if(ended){ctx.fillStyle='#0009';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';ctx.font='900 30px system-ui';ctx.textAlign='center';ctx.fillText($('message').textContent,W/2,H*.5)}
+}
+function loop(now){let dt=Math.min(.033,(now-last)/1000);last=now;if(hitstop>0)hitstop-=dt;else update(dt);render();requestAnimationFrame(loop)}
+function action(a){if(a==='jab')attack(player,'jab');if(a==='kick')attack(player,'kick');if(a==='td')attack(player,'td');if(a==='recover'){player.st=Math.min(100,player.st+18);player.cd=Math.max(player.cd,.25);say('호흡 조절')}}
+document.querySelectorAll('[data-key]').forEach(b=>{const k=b.dataset.key;const on=e=>{e.preventDefault();keys[k]=true;b.classList.add('down')},off=e=>{e.preventDefault();keys[k]=false;b.classList.remove('down')};b.addEventListener('pointerdown',on);['pointerup','pointercancel','pointerleave'].forEach(ev=>b.addEventListener(ev,off))});
+document.querySelectorAll('[data-act]').forEach(b=>b.addEventListener('pointerdown',e=>{e.preventDefault();action(b.dataset.act)}));
+addEventListener('keydown',e=>{const map={w:'up',ArrowUp:'up',s:'down',ArrowDown:'down',a:'left',ArrowLeft:'left',d:'right',ArrowRight:'right',' ':'guard'};if(map[e.key])keys[map[e.key]]=true;if(e.key==='j')action('jab');if(e.key==='k')action('kick');if(e.key==='l')action('td')});
+addEventListener('keyup',e=>{const map={w:'up',ArrowUp:'up',s:'down',ArrowDown:'down',a:'left',ArrowLeft:'left',d:'right',ArrowRight:'right',' ':'guard'};if(map[e.key])keys[map[e.key]]=false});
+$('restart').addEventListener('click',reset);
+reset();requestAnimationFrame(loop);
+})();
+</script>
+</body>
+</html>
